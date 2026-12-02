@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#c8102e">
+<meta name="robots" content="noindex">
+<title>Log Sheet Export</title>
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/app.css">
+</head>
+<body class="wide">
+<header>
+  <a class="home" href="/">‹ Logging page</a>
+  <h1 id="title">Log sheet</h1>
+  <p id="veh">FIN-006B · review and export</p>
+  <p id="sync" class="syncln">Loading…</p>
+</header>
+<main>
+  <section class="card" aria-labelledby="mh">
+    <div class="mbar">
+      <button class="nav" id="prev" type="button" aria-label="Previous month">‹</button>
+      <h2 id="mh">Month</h2>
+      <button class="nav" id="next" type="button" aria-label="Next month">›</button>
+    </div>
+    <div class="tot">
+      <div><small>Home (C)</small><b id="tH">0</b></div>
+      <div><small>Private (D)</small><b id="tP">0</b></div>
+      <div><small>Business (E)</small><b id="tB">0</b></div>
+      <div class="all"><small>Total km</small><b id="tT">0</b></div>
+    </div>
+    <p class="sum" id="odoSum"></p>
+    <ul class="checks" id="checks"></ul>
+    <div class="bar">
+      <button class="btn" id="xlsx" type="button">Download log sheet (Excel)</button>
+      <button class="btn sec" id="share" type="button" hidden>Email / share</button>
+      <button class="btn sec" id="add" type="button">Add a missed trip</button>
+    </div>
+    <div class="msg" id="expMsg" role="status"></div>
+
+    <div class="panel" id="panel" hidden>
+      <h2 id="ph" style="font-size:19px">Edit trip</h2>
+      <div class="grid4">
+        <div><label for="eDate">Date</label><input id="eDate" type="date"></div>
+        <div><label for="eFrom">From (hrs)</label><input id="eFrom" type="time"></div>
+        <div><label for="eTo">To (hrs)</label><input id="eTo" type="time"></div>
+        <div><label for="eT">H / P / B</label><select id="eT"><option value="H">H – Home</option><option value="P">P – Private</option><option value="B">B – Business</option></select></div>
+        <div><label for="eS">Odometer start (A)</label><input id="eS" type="number" inputmode="numeric"></div>
+        <div><label for="eE">Odometer end (B)</label><input id="eE" type="number" inputmode="numeric"></div>
+      </div>
+      <div class="f"><label for="eP">Purpose of journey</label><input id="eP" list="pList" autocomplete="off"><datalist id="pList"></datalist></div>
+      <div class="grid4">
+        <div><label for="eD">Driver name</label><input id="eD" list="dList" autocomplete="off"><datalist id="dList"></datalist></div>
+        <div><label for="eG">Signature</label><input id="eG"></div>
+        <div><label for="eN">Employee no.</label><input id="eN" inputmode="numeric"></div>
+      </div>
+      <div class="bar"><button class="btn" id="eSave" type="button">Save trip</button><button class="btn sec" id="eCancel" type="button">Cancel</button></div>
+      <div class="msg" id="eMsg" role="status"></div>
+    </div>
+
+    <div class="scroll"><table class="stack" id="tbl">
+      <thead><tr><th>Date</th><th>From</th><th>To</th><th>Start (A)</th><th>End (B)</th><th>H/P/B</th><th>Home</th><th>Private</th><th>Business</th><th>Purpose</th><th>Driver</th><th>Signature</th><th>Emp no.</th><th></th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table></div>
+  </section>
+</main>
+
+<script src="/settings.js"></script>
+<script src="/vehicle.js"></script>
+<script src="/core.js"></script>
+<script src="/vendor/jszip.min.js"></script>
+<script src="/export.js"></script>
+<script>
+{
+const L=VLog,$=s=>document.querySelector(s),{esc,fmt,km,au,num}=L;
+const VEH=L.VEHICLE;
+let log=null,month=L.ymOf(L.today()),editing=null;
+
+function msg(sel,t,cls){const m=$(sel);m.textContent=t;m.className="msg"+(cls?" "+cls:"")}
+function render(){
+  $("#mh").textContent=L.mName(month);
+  const a=L.sorted(log.month(month));const T={H:0,P:0,B:0};a.forEach(t=>T[t.t]+=km(t));
+  $("#tH").textContent=fmt(T.H);$("#tP").textContent=fmt(T.P);$("#tB").textContent=fmt(T.B);$("#tT").textContent=fmt(T.H+T.P+T.B);
+  $("#odoSum").textContent=a.length?`Opening ${fmt(a[0].s)} · Closing ${fmt(a[a.length-1].e)} · Closing minus opening ${fmt(a[a.length-1].e-a[0].s)} km · ${a.length} trips`:"";
+  const ck=L.checks(a);if(a.length&&!ck.length)ck.push("Ready to send: odometer readings run continuously and every business trip has a purpose.");
+  $("#checks").innerHTML=ck.map(c=>`<li class="${c.startsWith("Ready")?"good":""}">${esc(c)}</li>`).join("");
+  $("#rows").innerHTML=a.length?a.map(t=>{const k=km(t);return`<tr><td>${esc(au(t.date))}</td><td>${esc(t.from)}</td><td>${esc(t.to)}</td><td class="n">${fmt(t.s)}</td><td class="n">${fmt(t.e)}</td><td><span class="t t${esc(t.t)}">${esc(t.t)}</span></td><td class="n">${t.t==="H"?fmt(k):0}</td><td class="n">${t.t==="P"?fmt(k):0}</td><td class="n">${t.t==="B"?fmt(k):0}</td><td>${esc(t.p)}</td><td>${esc(t.d)}</td><td>${esc(t.g)}</td><td>${esc(t.n)}</td><td style="white-space:nowrap"><button class="ed" data-ed="${esc(t.id)}">Edit</button><button class="ed" data-del="${esc(t.id)}">Delete</button></td></tr>`}).join("")
+    :`<tr><td colspan="14" class="empty">No trips logged for ${esc(L.mName(month))}.</td></tr>`;
+}
+function lists(){$("#pList").innerHTML=L.CFG.purposes.map(p=>`<option value="${esc(p.label)}">`).join("");$("#dList").innerHTML=log.drivers().map(d=>`<option value="${esc(d.name)}">`).join("")}
+function openPanel(t){editing=t?t.id:null;$("#panel").hidden=false;$("#ph").textContent=t?`Edit trip on ${au(t.date)}`:"Add a missed trip";msg("#eMsg","");lists();
+  const d=t||{date:month===L.ymOf(L.today())?L.today():month+"-01",t:"B",d:VEH.defaultDriver||""};
+  const drv=log.drivers().find(x=>x.name===d.d)||{};
+  $("#eDate").value=d.date;$("#eFrom").value=d.from||"";$("#eTo").value=d.to||"";$("#eT").value=d.t;$("#eS").value=d.s??"";$("#eE").value=d.e??"";$("#eP").value=d.p||"";
+  $("#eD").value=d.d||"";$("#eG").value=t?(t.g||""):(drv.sig||"");$("#eN").value=t?(t.n||""):(drv.emp||"");$("#panel").scrollIntoView({behavior:"smooth",block:"center"})}
+function savePanel(){
+  const f={date:$("#eDate").value,from:$("#eFrom").value,to:$("#eTo").value,t:$("#eT").value,s:num($("#eS").value),e:num($("#eE").value),p:$("#eP").value.trim(),d:$("#eD").value.trim(),g:$("#eG").value.trim(),n:$("#eN").value.trim()};
+  if(!f.date||f.s==null||f.e==null)return msg("#eMsg","Date and both odometer readings are needed.","err");
+  if(f.e<f.s)return msg("#eMsg","End reading is lower than the start reading.","err");
+  if(!f.p)return msg("#eMsg","Add a purpose of journey.","err");
+  if(f.t==="B"&&L.BAD.test(f.p))return msg("#eMsg",`Finance won't accept "${f.p}". Name the job or place.`,"err");
+  if(!f.d)return msg("#eMsg","Add the driver.","err");
+  log.saveTrip({...f,id:editing||undefined});$("#panel").hidden=true;editing=null;month=L.ymOf(f.date);render();msg("#expMsg","Trip saved.","ok")}
+
+function fname(){return`Log_Sheet_${VEH.rego.replace(/\s+/g,"")}_${L.mShort(month)}.xlsx`}
+async function makeFile(){const a=L.sorted(log.month(month));if(!a.length){msg("#expMsg","No trips this month to export.","err");return null}
+  msg("#expMsg","Building the log sheet…");
+  try{return await buildFin006b({vehicle:VEH,month,trips:a})}catch(e){msg("#expMsg",e&&e.message?e.message:"Couldn't build the log sheet.","err");return null}}
+async function doXlsx(){const b=await makeFile();if(!b)return;const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=fname();document.body.appendChild(a);a.click();
+  setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000);msg("#expMsg",`${fname()} downloaded.`,"ok")}
+async function doShare(){const b=await makeFile();if(!b)return;const f=new File([b],fname(),{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
+  try{await navigator.share({files:[f],title:fname()});msg("#expMsg","")}catch(e){msg("#expMsg",e&&e.name==="AbortError"?"":"Sharing didn't work here. Use Download instead.",e&&e.name==="AbortError"?"":"err")}}
+
+new MutationObserver(()=>{for(const td of document.querySelectorAll(".stack td:not([data-l])")){let i=0,q=td;while(q=q.previousElementSibling)i+=q.colSpan;td.dataset.l=td.closest("table").rows[0].cells[i]?.textContent||""}}).observe(document.body,{childList:true,subtree:true});
+
+if(!VEH){document.querySelector("main").innerHTML=`<section class="card"><h2>This site isn't set up yet</h2><p>In Netlify, open this site › Site configuration › Environment variables, add VEHICLE_REGO, VEHICLE_MODEL and DEFAULT_DRIVER, then redeploy.</p></section>`;$("#sync").textContent=""}
+else{
+  document.title=VEH.rego+" log sheet";$("#title").textContent=VEH.rego+" log sheet";$("#veh").textContent=`${VEH.model||"Vehicle"} · FIN-006B EVP · review and export`;
+  log=L.openLog({onStatus:t=>$("#sync").textContent=t,onSync:ch=>{if(ch)render()}});
+  $("#prev").addEventListener("click",()=>{month=L.shiftYm(month,-1);render()});
+  $("#next").addEventListener("click",()=>{month=L.shiftYm(month,1);render()});
+  $("#xlsx").addEventListener("click",doXlsx);$("#share").addEventListener("click",doShare);
+  $("#add").addEventListener("click",()=>openPanel(null));
+  $("#eSave").addEventListener("click",savePanel);$("#eCancel").addEventListener("click",()=>{$("#panel").hidden=true;editing=null});
+  $("#eD").addEventListener("change",()=>{const d=log.drivers().find(x=>x.name.toLowerCase()===$("#eD").value.trim().toLowerCase());if(d){$("#eG").value=d.sig;$("#eN").value=d.emp}});
+  $("#eP").addEventListener("change",()=>{const p=L.CFG.purposes.find(x=>x.label.toLowerCase()===$("#eP").value.trim().toLowerCase());if(p)$("#eT").value=p.type||"B"});
+  $("#rows").addEventListener("click",e=>{const ed=e.target.closest("[data-ed]"),del=e.target.closest("[data-del]");
+    if(ed){const t=log.trip(ed.dataset.ed);if(t)openPanel(t)}
+    if(del){if(del.dataset.armed!=="1"){del.dataset.armed="1";del.textContent="Confirm delete";setTimeout(()=>{del.dataset.armed="";del.textContent="Delete"},4000);return}
+      log.deleteTrip(del.dataset.del);render();msg("#expMsg","Trip deleted.")}});
+  try{const p=new File(["x"],"t.xlsx",{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});$("#share").hidden=!(navigator.canShare&&navigator.canShare({files:[p]}))}catch{}
+  render();log.sync();
+}
+}
+</script>
+</body>
+</html>
