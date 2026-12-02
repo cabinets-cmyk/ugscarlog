@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>NFC Tag Links</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f3f0,#121314);--card:light-dark(#fff,#1d1f21);--ink:light-dark(#17191b,#ecebe7);--mut:light-dark(#5c6166,#a3a7ab);--line:light-dark(#dcdad4,#33363a);--red:#c8102e}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+header{background:var(--red);color:#fff;padding:20px max(4vw,16px) 50px}
+header h1{margin:0;font-size:32px;line-height:1.1}header p{margin:4px 0 0;opacity:.9}
+main{max-width:1100px;margin:-34px auto 40px;padding:0 max(3vw,12px);display:grid;gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
+h2{margin:0 0 12px;font-size:22px}
+.tags{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}
+.t{border:1px solid var(--line);border-radius:12px;padding:14px;background:var(--bg)}
+.t b{display:block;font-size:24px;color:var(--red)}.t span{color:var(--mut);font-size:14px}
+code{display:block;margin:8px 0;padding:6px 8px;border-radius:6px;background:var(--card);overflow-wrap:anywhere;font-size:14px}
+button{font:inherit;min-height:44px;padding:0 16px;border-radius:10px;border:2px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button:focus-visible{outline:3px solid #ffd200}
+ol{padding-left:20px;margin:0}li{margin-bottom:6px}
+.sum{color:var(--mut);font-size:14px}
+</style>
+</head>
+<body>
+<header>
+  <h1>NFC tag links</h1>
+  <p>One tag per vehicle. Each tag opens that vehicle's own logging site.</p>
+</header>
+<main>
+  <section class="card">
+    <h2>Vehicles</h2>
+    <div class="tags" id="tags"></div>
+  </section>
+  <section class="card">
+    <h2>Setting up a tag on an iPhone</h2>
+    <ol>
+      <li>Copy the vehicle's link above.</li>
+      <li>Open the <b>Shortcuts</b> app › <b>Automation</b> › <b>New Automation</b> › <b>NFC</b>.</li>
+      <li>Tap <b>Scan</b> and hold the phone to the tag in that car. Name it after the rego.</li>
+      <li>Choose <b>Run Immediately</b>, then <b>New Blank Automation</b> › add <b>Open URLs</b> › paste the link.</li>
+      <li>Tap the tag to test: the vehicle's logging page should open.</li>
+    </ol>
+    <p class="sum">Shortcuts automations are per phone, so each driver sets this up on their own iPhone. On Android, write the link straight onto the tag with a free app such as NFC Tools (Write › Add a record › URL).</p>
+  </section>
+</main>
+<script>
+/* ===== EDIT THIS LIST: one line per vehicle site ===== */
+const VEHICLES = [
+  { rego: "1QCC 880", model: "Ford Ranger", url: "https://YOUR-1QCC880-SITE.netlify.app" },
+  // { rego: "1ABC 123", model: "Toyota Hilux", url: "https://your-1abc123-site.netlify.app" },
+];
+/* ===================================================== */
+{
+  const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const el=document.getElementById("tags");
+  el.innerHTML=VEHICLES.map(v=>`<div class="t"><b>${esc(v.rego)}</b><span>${esc(v.model)}</span><code>${esc(v.url)}</code><button type="button" data-u="${esc(v.url)}">Copy link</button></div>`).join("");
+  el.addEventListener("click",async e=>{const b=e.target.closest("[data-u]");if(!b)return;
+    try{await navigator.clipboard.writeText(b.dataset.u);b.textContent="Copied"}catch{b.textContent="Press and hold the link to copy"}
+    setTimeout(()=>b.textContent="Copy link",2500)});
+}
+</script>
+</body>
+</html>
