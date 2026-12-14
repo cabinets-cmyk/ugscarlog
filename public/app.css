@@ -89,3 +89,31 @@ header a.home{color:#fff;opacity:.9;font-size:15px;text-decoration:none;display:
 .tags{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}
 .vrow{display:flex;gap:8px}.vrow>a:first-child{flex:1}
 .vlist a.xp{flex:none;align-items:center;justify-content:center;font-weight:600;color:var(--red);padding:0 16px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.tapcard{border-radius:14px;padding:18px;margin-bottom:12px;background:#17191b;color:#fff;min-height:132px}
+.tapstate{font:700 15px Barlow,sans-serif;opacity:.85}
+.tapplace{font:700 clamp(30px,9vw,44px)/1.05 "Barlow Semi Condensed",sans-serif;color:var(--hv);margin:4px 0}
+.tapsub{font-size:15px;opacity:.9}
+.tapcard.busy .tapplace{color:#fff}
+.tapcard.err{background:var(--red)}.tapcard.err .tapplace{color:#fff;font-size:26px}
+.tl{list-style:none;margin:0;padding:0}
+.tl .stop{display:flex;gap:10px;align-items:baseline;padding:8px 0}
+.tl .stop b{font-variant-numeric:tabular-nums;min-width:48px}
+.tl .stop em{font-style:normal;font-size:12px;color:var(--mut);margin-left:4px}
+.tl .stop i{margin-left:auto;font-style:normal;font-size:13px;color:var(--warn)}
+.tl .leg{margin-left:22px;border-left:3px solid var(--line);padding:2px 0 2px 12px}
+.tl .leg.chk{border-left-color:var(--hv)}
+.legbtn{display:flex;gap:8px;align-items:center;width:100%;min-height:44px;background:none;border:0;color:var(--ink);font:inherit;text-align:left;cursor:pointer;padding:4px 0}
+.legbtn .lp{flex:1;color:var(--mut)}.legbtn .lk{font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+.legedit{padding:8px 0 10px}
+.dayblk{border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px}
+.dayblk h3{margin:0 0 6px;font:700 18px "Barlow Semi Condensed",sans-serif;display:flex;gap:10px;align-items:baseline}
+.dayblk h3 small{font:500 14px Barlow,sans-serif;color:var(--mut)}
+.mini{width:100%;min-height:36px;padding:4px 8px;font-size:15px}
+td .mini{min-width:70px}
+.odos{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-bottom:12px}
+.seltype{min-height:36px;padding:2px 6px;width:auto}
+.stopbtn{display:flex;gap:10px;align-items:baseline;width:100%;min-height:40px;background:none;border:0;color:var(--ink);font:inherit;text-align:left;cursor:pointer;padding:0}
+.stopbtn b{font-variant-numeric:tabular-nums;min-width:48px}.stopbtn em{font-style:normal;font-size:12px;color:var(--mut);margin-left:4px}.stopbtn i{margin-left:auto;font-style:normal;font-size:13px;color:var(--warn)}
+.tl .stop{display:block}
+.chkrow td{background:light-dark(#fff6d6,#3a3115)}

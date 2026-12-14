@@ -1,28 +1,24 @@
-// Stores this site's vehicle log in Netlify Blobs.
-// Each Netlify site has its own Blobs storage, so one vehicle's site can't read another's log.
-//   GET/PUT /api/state
+// This site's vehicle log, kept in Netlify Blobs (each Netlify site has its own storage).
+//   GET /api/state        -> the whole log
+//   PUT /api/state        -> merge the sender's copy in, item by item, and return the merged log
 import { getStore } from "@netlify/blobs";
+import { merge } from "../lib/log.mjs";
 
 export default async (req) => {
   const store = getStore({ name: "vehicle-log", consistency: "strong" });
+  const current = (await store.get("log", { type: "json" })) || {};
 
-  if (req.method === "GET") {
-    const data = await store.get("log", { type: "json" });
-    return Response.json(data || { trips: {} }, { headers: { "cache-control": "no-store" } });
-  }
+  if (req.method === "GET") return Response.json(merge({}, current), { headers: { "cache-control": "no-store" } });
 
   if (req.method === "PUT") {
     const body = await req.json().catch(() => null);
-    if (!body || typeof body !== "object" || typeof body.trips !== "object") {
-      return new Response("Bad data", { status: 400 });
-    }
-    await store.setJSON("log", body);
+    if (!body || typeof body !== "object") return new Response("Bad data", { status: 400 });
+    const merged = merge(current, body);
+    await store.setJSON("log", merged);
     const d = new Date();
-    const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-    await store.setJSON(`backup-${ym}`, body); // monthly safety copy
-    return Response.json({ ok: true });
+    await store.setJSON(`backup-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`, merged);
+    return Response.json(merged, { headers: { "cache-control": "no-store" } });
   }
-
   return new Response("Method not allowed", { status: 405 });
 };
 

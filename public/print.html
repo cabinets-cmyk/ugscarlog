@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Log Sheet PDF</title>
+<style>
+/* FIN-006B EVP log sheet, laid out as the printed form: A4 landscape, 4 trip sheets + summary. */
+@page{size:A4 landscape;margin:7mm 8mm 6mm}
+*{box-sizing:border-box}
+body{margin:0;background:#8a8d91;font-family:Arial,Helvetica,sans-serif;color:#000}
+.bar{position:sticky;top:0;z-index:2;display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 16px;background:#17191b;color:#fff;font:15px/1.4 system-ui,sans-serif}
+.bar button{font:600 16px system-ui,sans-serif;min-height:44px;padding:0 18px;border:0;border-radius:10px;background:#c8102e;color:#fff;cursor:pointer}
+.bar a{color:#fff}
+.pages{padding:16px;display:grid;gap:16px;justify-content:center}
+.page{width:281mm;height:196mm;background:#fff;padding:0;box-shadow:0 2px 12px #0006;display:flex;flex-direction:column;overflow:hidden}
+table.sh{width:100%;flex:1;border-collapse:collapse;table-layout:fixed;font-size:7.6pt}
+.sh td{padding:0 2px;height:4.13mm;white-space:nowrap;overflow:hidden;vertical-align:middle;line-height:1}
+.g{background:#c0c0c0}.y{background:#ffff00}.o{background:#ffc000;color:#fff;font-weight:700}.w{background:#fff}
+.b{font-weight:700}.c{text-align:center}.r{text-align:right}.u{text-decoration:underline}
+.bx{border:.6pt solid #000}.bl{border-left:.6pt solid #000}.bt{border-top:.6pt solid #000}.bb{border-bottom:.6pt solid #000}.br{border-right:.6pt solid #000}
+.mt{border-top:1.4pt solid #000}.mb{border-bottom:1.4pt solid #000}.ml{border-left:1.4pt solid #000}.mr{border-right:1.4pt solid #000}.dbl{border-bottom:2pt double #000}
+.evp{color:#33ccff;font-size:13pt;text-align:center}.evp span{display:inline-block;transform:rotate(-45deg)}
+.s11{font-size:9pt}.s13{font-size:11pt}.s7{font-size:6.4pt}.s8{font-size:6.8pt}
+.vb{vertical-align:bottom!important}
+.foot{display:flex;justify-content:space-between;font-size:6.5pt;padding:2px 2px 0;color:#000}
+@media print{body{background:#fff}.bar{display:none}.pages{padding:0;display:block}.page{box-shadow:none;width:auto;height:196mm;page-break-after:always;break-after:page}.page:last-child{page-break-after:auto;break-after:auto}}
+</style>
+</head>
+<body>
+<div class="bar"><button id="printBtn" type="button">Print / save as PDF</button><span id="info">Loading…</span><a href="/export" id="back">Back to log sheet</a></div>
+<div class="pages" id="pages"></div>
+<script src="/settings.js"></script>
+<script src="/vehicle.js"></script>
+<script src="/core.js"></script>
+<script>
+{
+const L=VLog,VEH=L.VEHICLE,esc=L.esc;
+const q=new URLSearchParams(location.search),month=/^\d{4}-\d{2}$/.test(q.get("m")||"")?q.get("m"):L.ymOf(L.today()),mode=q.get("mode")==="trip"?"trip":"day";
+const W=[10.5,8.7,8,9.4,9,6.8,6.9,7.2,8,29,8.2,17.5,14,11],SUM=W.reduce((a,b)=>a+b,0);
+const COLS="ABCDEFGHIJKLMN";
+const ci=c=>COLS.indexOf(c);
+const monthLabel=()=>{const[y,m]=month.split("-");return new Date(+y,+m-1,1).toLocaleDateString("en-AU",{month:"short"})+"-"+y.slice(2)};
+const n0=v=>v==null||v===""?"":Number(v).toLocaleString("en-AU",{useGrouping:false});
+
+/* A 45 x 14 grid of cells; merged cells cover others. */
+function grid(){const g=[];for(let r=1;r<=45;r++){g[r]=[];for(let c=0;c<14;c++)g[r][c]={cls:r>=2?"g":"w",v:""}}return g}
+function set(g,ref,v,cls,cs=1,rs=1){const c=ci(ref[0]),r=+ref.slice(1);const cell=g[r][c];if(v!=null)cell.v=v;if(cls!=null)cell.cls=cls;cell.cs=cs;cell.rs=rs;
+  for(let rr=r;rr<r+rs;rr++)for(let cc=c;cc<c+cs;cc++)if(rr!==r||cc!==c)g[rr][cc].skip=true;return cell}
+function add(g,ref,cls){const c=ci(ref[0]),r=+ref.slice(1);g[r][c].cls+=" "+cls}
+
+function header(g,sheetNo){
+  set(g,"A1","THIS LOG SHEET IS FOR&nbsp; EMERGENCY VEHICLE PACK (EVP) VEHICLES ONLY","w b c",14);
+  set(g,"A2",'<span>EVP</span>',"y evp",1,4);
+  ["DEPARTMENT OF FIRE AND EMERGENCY SERVICES","FINANCIAL SERVICES","CATEGORY III VEHICLES FITTED WITH SIREN, WARNING LIGHTS, EXTERIOR STRIPING/AGENCY IDENTIFICATION)","SEDANS/STATION WAGOINGS/UTES/DUAL CABS/ 4 WHEEL DRIVES"].forEach((t,i)=>set(g,"B"+(2+i),t,"g b",10));
+  const vals=[["Form:","FIN-006B","y"],["Registration No:",esc(VEH.rego),"w"],["Make/Model:",esc(VEH.model||""),"w"],["Month/Year:",monthLabel(),"w"],["Sheet No:",String(sheetNo),"y"]];
+  vals.forEach(([l,v,f],i)=>{const r=2+i;set(g,"L"+r,l,"g b bl bt bb");set(g,"M"+r,v,f+" b c bx",2)});
+}
+function footer(g){set(g,"A45","LOG SHEETS MUST BE RETURNED TO FINANCIAL SERVICES WITHIN 5 DAYS OF THE MONTH END","o",10)}
+
+function tripSheet(no,rows){
+  const g=grid();header(g,no);
+  const hdr={A7:"Date of",A8:"Journey",B7:"From",B8:"(hrs)",C7:"To",C8:"(hrs)",D8:"Start (A)",E8:"End (B)",F7:"H",F8:"P&nbsp; |&nbsp; B",G7:"Home",G8:"Km ©",H7:"Private",H8:"Km (D)",I7:"Business",I8:"Km (E)",L8:"Name",M8:"Signature",N7:"Employee",N8:"No."};
+  for(const r of[7,8])for(const c of COLS){const cell=g[r][ci(c)];cell.v=hdr[c+r]||"";cell.cls="y b c bl br "+(r===7?"mt":"mb")+(c==="A"?" ml":"")+(c==="N"?" mr":"")}
+  set(g,"D7","Odometer Reading",null,2);set(g,"J7","Purpose of Journey","y b c vb mt mb bl br",2,2);set(g,"L7","Drivers",null,2);
+  const T={H:0,P:0,B:0};
+  for(let i=0;i<20;i++){const r=9+i,t=rows[i];
+    for(const c of COLS)g[r][ci(c)].cls="w bx c";
+    add(g,"A"+r,"r");["D","E"].forEach(c=>add(g,c+r,"b r"));if(i>0)g[r][ci("D")].cls+=" y";
+    ["G","H","I"].forEach(c=>{g[r][ci(c)].cls="y b r bx";g[r][ci(c)].v="0"});
+    set(g,"J"+r,"",null,2);
+    if(!t)continue;const k=t.e-t.s;T[t.t]+=k;
+    const v={A:L.au(t.date),B:t.from||"",C:t.to||"",D:n0(t.s),E:n0(t.e),F:t.t,G:t.t==="H"?k:0,H:t.t==="P"?k:0,I:t.t==="B"?k:0,J:esc(t.p),L:esc(t.d||""),M:esc(t.g||""),N:esc(t.n||"")};
+    for(const[c,x]of Object.entries(v))g[r][ci(c)].v=String(x);
+  }
+  ["G","H","I"].forEach((c,i)=>{g[29][ci(c)].v=String([T.H,T.P,T.B][i]);g[29][ci(c)].cls="y b r bx"});
+  set(g,"J29","LOG SHEET CALCULATION SUMMARY","g b s11",2);set(g,"L29","INSTRUCTIONS FOR COMPLETING LOG SHEETS","g b u s8",3);
+  const legend=[[30,"Date of Journey","- date the vehicle was used"],[31,"From (hrs)","- time the journey commenced"],[32,"To (hrs)","- time the journey ended"],[33,"Odo Reading Start","- reading when you enter the vehicle to commence journey"],[34,"Odo Reading End","- reading when you ended the journey"],[35,"H, P, B","- enter H for Home, P for Private or B for Business kilometres travelled"],[36,"","&nbsp; depending on journey type."],[37,"Purpose of Journey","- specific description of journey"],[38,"","&nbsp; eg (Building inspection - QV1 Hay Street, Station Visit Fremantle,"],[39,"","&nbsp; MLO Incident 1234, Commuting, Meeting WAWA)"],[40,"","&nbsp; Descriptors \"Business\", \"On-Call\", \"Call Out\" are not acceptable."],[41,"Driver","- print name of driver using the vehicle for journey"],[42,"Signature","- drivers signature"],[43,"Employee No.","- drivers employee number"]];
+  legend.forEach(([r,a,c])=>{set(g,"A"+r,a,"g s8",2);set(g,"C"+r,c,"g s8",7)});
+  const close=rows.length?Math.max(...rows.map(t=>t.e)):0,open=rows.length?Math.min(...rows.map(t=>t.s)):0;
+  [[31,"(B) Closing Odometer",close],[33,"(A) Less Opening Odometer",open],[35,"(B-A) Total Kilometres",close-open,1],[37,"(C) Total Home Km's",T.H],[39,"(D) Total Private Km's",T.P],[41,"(E) Add Total Business Km's",T.B],[43,"(C+D+E) Total Kilometres",T.H+T.P+T.B,1]]
+    .forEach(([r,l,v,or])=>{set(g,"J"+r,l,"g b bl bt bb");set(g,"K"+r,String(v),(or?"o dbl":"y b")+" r")});
+  const ins=["1. All sections on the sheet are to be completed by the user.","2. Commuting between Home and Work must be shown in the Home","&nbsp;&nbsp;&nbsp; Column.&nbsp; This travel is a <b>NON REPORTABLE FRINGE BENEFIT</b>","&nbsp;&nbsp;&nbsp; <b>AMOUNT</b> for vehicles equipped with an <b>*Emergency Vehicle Pack</b>","&nbsp;&nbsp;&nbsp; and is not shown on employee's payment summary.","3. Multiple CONSECUTIVE private trips may be condensed to a 1 line","&nbsp;&nbsp;&nbsp; entry of which all sections of the sheet are to be completed.","4. All business trip descriptions <b>MUST</b> clearly identify purpose.","&nbsp;&nbsp;&nbsp; Do not use \"Business Use\" OR \"Regional Duties\".","5. At the end of each month complete Logbook Calculation Summary","&nbsp;&nbsp;&nbsp; and forward all sheets to Financial Services.","6. A new Vehicle Log Sheet must be started each month.","7. Ensure that the Registration No., Make/Model, Month/Year","&nbsp;&nbsp;&nbsp; and Sheet No, are completed.","8. It is a legislative requirement to complete this form.","9. Refer to FESA Vehicle Policy No 28 for vehicle hand-over."];
+  ins.forEach((t,i)=>set(g,"L"+(30+i),t,"g s7",3));
+  footer(g);return{g,T,open,close};
+}
+function summarySheet(no,parts){
+  const g=grid();header(g,no);
+  const all=parts.reduce((a,p)=>({H:a.H+p.T.H,P:a.P+p.T.P,B:a.B+p.T.B}),{H:0,P:0,B:0});
+  const close=Math.max(0,...parts.map(p=>p.close)),open=parts[0].open;
+  set(g,"A16","LOG SHEET CALCULATION SUMMARY","g b s13 bl",8);set(g,"I16","FOR FINANCE USE ONLY","g b s13 bl",6);
+  [[18,"(B) Closing Odometer",close],[20,"(A) Less Opening Odometer",open],[22,"(B-A) Total Kilometres",close-open,1],[24,"(C) Total Home Km's",all.H],[26,"(D) Total Private Km's",all.P],[28,"(E) Add Total Business Km's",all.B],[30,"(C+D+E) Total Kilometres",all.H+all.P+all.B,1]]
+    .forEach(([r,l,v,or])=>{set(g,"A"+r,l,"g b s11 bl",4);set(g,"E"+r,String(v),(or?"o dbl":"y b")+" r s11");set(g,"I"+r,l,"g b s11 bl",2);set(g,"K"+r,"","w bx")});
+  footer(g);return g;
+}
+function html(g){
+  let h=`<table class="sh"><colgroup>${W.map(w=>`<col style="width:${(w/SUM*100).toFixed(3)}%">`).join("")}</colgroup>`;
+  for(let r=1;r<=45;r++){h+="<tr>";for(let c=0;c<14;c++){const x=g[r][c];if(x.skip)continue;h+=`<td class="${x.cls}"${x.cs>1?` colspan="${x.cs}"`:""}${x.rs>1?` rowspan="${x.rs}"`:""}>${x.v}</td>`}h+="</tr>"}
+  return h+"</table>"+`<div class="foot"><span>Up to Date - Master Logsheet - ${esc(VEH.rego)} FIN006B-Vehicle-Log-Sheet-(Emergency-Vehicle-Pack)-Electronic</span><span>(Issue No:Dated June 2012)</span></div>`;
+}
+
+let log=null;
+function render(){
+  const res=L.monthLines(log,month,mode),lines=res.lines.filter(l=>l.s!=null);
+  const n=Math.max(4,Math.ceil(lines.length/20)),parts=[];
+  let out="";
+  for(let i=0;i<n;i++){const p=tripSheet(i+1,lines.slice(i*20,i*20+20));parts.push(p);out+=`<div class="page">${html(p.g)}</div>`}
+  out+=`<div class="page">${html(summarySheet(n+1,parts))}</div>`;
+  document.getElementById("pages").innerHTML=out;
+  document.title=`Log_Sheet_${VEH.rego.replace(/\s+/g,"")}_${L.mShort(month)}`;
+  document.getElementById("info").textContent=`${VEH.rego} · ${L.mName(month)} · ${lines.length} lines`+(res.open==null?" · enter the opening odometer on the log sheet page":res.close==null?" · closing odometer not entered: readings are estimates":"");
+}
+if(!VEH){document.getElementById("pages").innerHTML="<p style='color:#fff'>This site isn't set up yet.</p>"}
+else{log=L.openLog({onStatus:()=>{},onSync:ch=>{if(ch)render()}});render();log.sync()}
+document.getElementById("printBtn").addEventListener("click",()=>window.print());
+document.getElementById("back").href="/export?m="+month;
+}
+</script>
+</body>
+</html>

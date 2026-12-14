@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#c8102e">
 <meta name="robots" content="noindex">
-<title>Log Sheet Export</title>
+<title>Log Sheet</title>
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@600;700&display=swap" rel="stylesheet">
@@ -25,30 +25,36 @@
       <h2 id="mh">Month</h2>
       <button class="nav" id="next" type="button" aria-label="Next month">›</button>
     </div>
+    <div class="odos">
+      <div><label for="oOpen">Opening odometer (start of month)</label><input id="oOpen" type="number" inputmode="numeric" placeholder="e.g. 118000"></div>
+      <div><label for="oClose">Closing odometer (end of month)</label><input id="oClose" type="number" inputmode="numeric" placeholder="Enter at month end"></div>
+    </div>
     <div class="tot">
       <div><small>Home (C)</small><b id="tH">0</b></div>
       <div><small>Private (D)</small><b id="tP">0</b></div>
       <div><small>Business (E)</small><b id="tB">0</b></div>
       <div class="all"><small>Total km</small><b id="tT">0</b></div>
     </div>
-    <p class="sum" id="odoSum"></p>
+    <p class="sum" id="adj"></p>
     <ul class="checks" id="checks"></ul>
     <div class="bar">
-      <button class="btn" id="xlsx" type="button">Download log sheet (Excel)</button>
-      <button class="btn sec" id="share" type="button" hidden>Email / share</button>
-      <button class="btn sec" id="add" type="button">Add a missed trip</button>
+      <label for="mode" class="sr">Lines on the sheet</label>
+      <select id="mode" class="seltype" style="min-height:52px"><option value="day">One line per day (per H/P/B)</option><option value="trip">One line per trip</option></select>
+      <button class="btn" id="pdf" type="button">Print / save as PDF</button>
+      <button class="btn sec" id="xlsx" type="button">Download Excel</button>
+      <button class="btn sec" id="add" type="button">Add a trip</button>
     </div>
     <div class="msg" id="expMsg" role="status"></div>
 
     <div class="panel" id="panel" hidden>
-      <h2 id="ph" style="font-size:19px">Edit trip</h2>
+      <h2 id="ph" style="font-size:19px">Add a trip</h2>
+      <p class="sum" style="margin-top:-6px">For trips the tag missed. Enter the kilometres from the odometer or your best estimate.</p>
       <div class="grid4">
         <div><label for="eDate">Date</label><input id="eDate" type="date"></div>
         <div><label for="eFrom">From (hrs)</label><input id="eFrom" type="time"></div>
         <div><label for="eTo">To (hrs)</label><input id="eTo" type="time"></div>
-        <div><label for="eT">H / P / B</label><select id="eT"><option value="H">H – Home</option><option value="P">P – Private</option><option value="B">B – Business</option></select></div>
-        <div><label for="eS">Odometer start (A)</label><input id="eS" type="number" inputmode="numeric"></div>
-        <div><label for="eE">Odometer end (B)</label><input id="eE" type="number" inputmode="numeric"></div>
+        <div><label for="eKm">Kilometres</label><input id="eKm" type="number" inputmode="decimal" step="0.1"></div>
+        <div><label for="eT">H / P / B</label><select id="eT"><option value="B">B – Business</option><option value="H">H – Home</option><option value="P">P – Private</option></select></div>
       </div>
       <div class="f"><label for="eP">Purpose of journey</label><input id="eP" list="pList" autocomplete="off"><datalist id="pList"></datalist></div>
       <div class="grid4">
@@ -59,11 +65,27 @@
       <div class="bar"><button class="btn" id="eSave" type="button">Save trip</button><button class="btn sec" id="eCancel" type="button">Cancel</button></div>
       <div class="msg" id="eMsg" role="status"></div>
     </div>
+  </section>
 
-    <div class="scroll"><table class="stack" id="tbl">
-      <thead><tr><th>Date</th><th>From</th><th>To</th><th>Start (A)</th><th>End (B)</th><th>H/P/B</th><th>Home</th><th>Private</th><th>Business</th><th>Purpose</th><th>Driver</th><th>Signature</th><th>Emp no.</th><th></th></tr></thead>
-      <tbody id="rows"></tbody>
+  <section class="card" aria-labelledby="sh">
+    <h2 id="sh">What goes on the sheet</h2>
+    <p class="sum" style="margin-top:-6px">Odometer readings run on from the opening reading. Once the closing reading is in, the kilometres are evened out so the sheet matches the odometer.</p>
+    <div class="scroll"><table class="stack">
+      <thead><tr><th>Date</th><th>From</th><th>To</th><th>Start (A)</th><th>End (B)</th><th>H/P/B</th><th>Km</th><th>GPS km</th><th>Purpose</th><th>Driver</th></tr></thead>
+      <tbody id="lines"></tbody>
     </table></div>
+  </section>
+
+  <section class="card" aria-labelledby="th">
+    <h2 id="th">Trips by day</h2>
+    <p class="sum" style="margin-top:-6px">Change a trip's type, purpose or kilometres, remove a stop logged by mistake, or name a place so it's recognised next time.</p>
+    <div id="days"></div>
+  </section>
+
+  <section class="card" aria-labelledby="plh">
+    <h2 id="plh">Saved places</h2>
+    <p class="sum" style="margin-top:-6px">Home and Office make trips between them Commute (H). A business place puts its name in the purpose. A tap within the radius counts as that place.</p>
+    <div class="scroll"><table class="stack"><thead><tr><th>Name</th><th>Type</th><th>Radius (m)</th><th></th></tr></thead><tbody id="places"></tbody></table></div>
   </section>
 </main>
 
@@ -74,65 +96,116 @@
 <script src="/export.js"></script>
 <script>
 {
-const L=VLog,$=s=>document.querySelector(s),{esc,fmt,km,au,num}=L;
-const VEH=L.VEHICLE;
-let log=null,month=L.ymOf(L.today()),editing=null;
-
+const L=VLog,$=s=>document.querySelector(s),{esc,fmt,au,num}=L,VEH=L.VEHICLE;
+let log=null,month=L.ymOf(L.today()),editing=null,naming=null;
+try{const m=new URLSearchParams(location.search).get("m");if(/^\d{4}-\d{2}$/.test(m||""))month=m}catch{}
+const mode=()=>$("#mode").value;
 function msg(sel,t,cls){const m=$(sel);m.textContent=t;m.className="msg"+(cls?" "+cls:"")}
+const typeSel=(v,attr)=>`<select class="seltype" ${attr}>${["H","B","P"].map(t=>`<option${t===v?" selected":""}>${t}</option>`).join("")}</select>`;
+
 function render(){
   $("#mh").textContent=L.mName(month);
-  const a=L.sorted(log.month(month));const T={H:0,P:0,B:0};a.forEach(t=>T[t.t]+=km(t));
+  const M=log.month(month);if(document.activeElement!==$("#oOpen"))$("#oOpen").value=M.open??"";if(document.activeElement!==$("#oClose"))$("#oClose").value=M.close??"";
+  const res=L.monthLines(log,month,mode()),T={H:0,P:0,B:0};res.lines.forEach(l=>T[l.t]+=l.km);
   $("#tH").textContent=fmt(T.H);$("#tP").textContent=fmt(T.P);$("#tB").textContent=fmt(T.B);$("#tT").textContent=fmt(T.H+T.P+T.B);
-  $("#odoSum").textContent=a.length?`Opening ${fmt(a[0].s)} · Closing ${fmt(a[a.length-1].e)} · Closing minus opening ${fmt(a[a.length-1].e-a[0].s)} km · ${a.length} trips`:"";
-  const ck=L.checks(a);if(a.length&&!ck.length)ck.push("Ready to send: odometer readings run continuously and every business trip has a purpose.");
+  $("#adj").textContent=res.factor!=null?`GPS trips add up to ${fmt(res.estTotal,1)} km; the odometer shows ${fmt(res.actual)} km, so each trip is adjusted by ${res.factor>=1?"+":""}${fmt((res.factor-1)*100,1)}%.`
+    :`GPS trips so far: ${fmt(res.estTotal,1)} km.${res.open!=null?" Readings below are estimates until the closing odometer is entered.":""}`;
+  const ck=L.checks(log,month,res);if(res.lines.length&&!ck.length)ck.push("Ready to send: odometers entered, kilometres evened out and every business trip has a purpose.");
   $("#checks").innerHTML=ck.map(c=>`<li class="${c.startsWith("Ready")?"good":""}">${esc(c)}</li>`).join("");
-  $("#rows").innerHTML=a.length?a.map(t=>{const k=km(t);return`<tr><td>${esc(au(t.date))}</td><td>${esc(t.from)}</td><td>${esc(t.to)}</td><td class="n">${fmt(t.s)}</td><td class="n">${fmt(t.e)}</td><td><span class="t t${esc(t.t)}">${esc(t.t)}</span></td><td class="n">${t.t==="H"?fmt(k):0}</td><td class="n">${t.t==="P"?fmt(k):0}</td><td class="n">${t.t==="B"?fmt(k):0}</td><td>${esc(t.p)}</td><td>${esc(t.d)}</td><td>${esc(t.g)}</td><td>${esc(t.n)}</td><td style="white-space:nowrap"><button class="ed" data-ed="${esc(t.id)}">Edit</button><button class="ed" data-del="${esc(t.id)}">Delete</button></td></tr>`}).join("")
-    :`<tr><td colspan="14" class="empty">No trips logged for ${esc(L.mName(month))}.</td></tr>`;
+  $("#lines").innerHTML=res.lines.length?res.lines.map(l=>`<tr><td>${esc(au(l.date))}</td><td>${esc(l.from)}</td><td>${esc(l.to)}</td><td class="n">${fmt(l.s)}</td><td class="n">${fmt(l.e)}</td><td><span class="t t${esc(l.t)}">${esc(l.t)}</span></td><td class="n">${fmt(l.km)}</td><td class="n">${fmt(l.est,1)}</td><td>${esc(l.p)}</td><td>${esc(l.d)}</td></tr>`).join("")
+    :`<tr><td colspan="10" class="empty">Nothing logged for ${esc(L.mName(month))} yet.</td></tr>`;
+  renderDays();renderPlaces();
 }
-function lists(){$("#pList").innerHTML=L.CFG.purposes.map(p=>`<option value="${esc(p.label)}">`).join("");$("#dList").innerHTML=log.drivers().map(d=>`<option value="${esc(d.name)}">`).join("")}
-function openPanel(t){editing=t?t.id:null;$("#panel").hidden=false;$("#ph").textContent=t?`Edit trip on ${au(t.date)}`:"Add a missed trip";msg("#eMsg","");lists();
-  const d=t||{date:month===L.ymOf(L.today())?L.today():month+"-01",t:"B",d:VEH.defaultDriver||""};
-  const drv=log.drivers().find(x=>x.name===d.d)||{};
-  $("#eDate").value=d.date;$("#eFrom").value=d.from||"";$("#eTo").value=d.to||"";$("#eT").value=d.t;$("#eS").value=d.s??"";$("#eE").value=d.e??"";$("#eP").value=d.p||"";
-  $("#eD").value=d.d||"";$("#eG").value=t?(t.g||""):(drv.sig||"");$("#eN").value=t?(t.n||""):(drv.emp||"");$("#panel").scrollIntoView({behavior:"smooth",block:"center"})}
-function savePanel(){
-  const f={date:$("#eDate").value,from:$("#eFrom").value,to:$("#eTo").value,t:$("#eT").value,s:num($("#eS").value),e:num($("#eE").value),p:$("#eP").value.trim(),d:$("#eD").value.trim(),g:$("#eG").value.trim(),n:$("#eN").value.trim()};
-  if(!f.date||f.s==null||f.e==null)return msg("#eMsg","Date and both odometer readings are needed.","err");
-  if(f.e<f.s)return msg("#eMsg","End reading is lower than the start reading.","err");
+
+function renderDays(){
+  const dates=L.datesInMonth(log,month).reverse();
+  $("#days").innerHTML=dates.length?dates.map(date=>{
+    const lg=L.legs(log,date),tr=log.live("trips").filter(t=>t.date===date),ss=L.dayStops(log,date);
+    const tot=lg.reduce((a,x)=>a+(x.km||0),0)+tr.reduce((a,x)=>a+(Number(x.km??(x.e-x.s))||0),0);
+    const rows=lg.map(x=>`<tr${x.check?' class="chkrow"':""}><td>${esc(x.fromT)}–${esc(x.toT)}</td><td>${esc(x.fromName)} → ${esc(x.toName)} <button class="ed" data-name="${esc(x.to.id)}">Name place</button></td>
+      <td><input class="mini" type="number" step="0.1" value="${x.km??""}" data-km="${esc(x.id)}" aria-label="Kilometres"><small class="sum">${x.kmSrc==="line"?"straight line est.":x.kmSrc==="edited"?"edited":x.km==null?"working out…":"road"}</small></td>
+      <td>${typeSel(x.t,`data-ty="${esc(x.id)}"`)}</td><td><input class="mini" value="${esc(x.p)}" data-p="${esc(x.id)}" list="pList" aria-label="Purpose"></td>
+      <td style="white-space:nowrap">${x.edited?`<button class="ed" data-auto="${esc(x.id)}">Automatic</button>`:""}<button class="ed" data-dels="${esc(x.id)}">Remove stop</button></td></tr>`).join("")
+     +tr.map(t=>`<tr><td>${esc(t.from||"")}–${esc(t.to||"")}</td><td><em>Added by hand</em></td><td class="n">${fmt(t.km??(t.e-t.s),1)}</td><td><span class="t t${esc(t.t)}">${esc(t.t)}</span></td><td>${esc(t.p)}</td><td style="white-space:nowrap"><button class="ed" data-edt="${esc(t.id)}">Edit</button><button class="ed" data-delt="${esc(t.id)}">Delete</button></td></tr>`).join("");
+    const lone=ss.length===1&&!lg.length?`<p class="sum">One stop only (${esc(L.placeFor(log,ss[0]).name)} at ${esc(ss[0].t.slice(11,16))}): tap again at the next stop to make a trip. <button class="ed" data-dels="${esc(ss[0].id)}">Remove</button></p>`:"";
+    const first=ss[0]?`<p class="sum" style="margin:0 0 6px">Started at ${esc(L.placeFor(log,ss[0]).name)} ${esc(ss[0].t.slice(11,16))} <button class="ed" data-name="${esc(ss[0].id)}">Name place</button> <button class="ed" data-dels="${esc(ss[0].id)}">Remove first stop</button></p>`:"";
+    const nameForm=naming&&ss.concat([]).some(s=>s.id===naming)?nameHtml(naming):"";
+    return`<div class="dayblk"><h3>${esc(L.dayName(date))}<small>${fmt(tot,1)} km</small></h3>${lone||first}${nameForm}${rows?`<div class="scroll"><table class="stack"><thead><tr><th>Time</th><th>Trip</th><th>Km</th><th>Type</th><th>Purpose</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`:""}</div>`;
+  }).join(""):`<p class="empty">No trips for ${esc(L.mName(month))}.</p>`;
+}
+function nameHtml(id){const s=log.state.stops[id];if(!s)return"";const pl=L.placeFor(log,s);
+  return`<div class="panel"><b>Name this place</b><p class="sum" style="margin:2px 0 8px">Stop at ${esc(s.t.slice(11,16))}, near ${esc(s.road||s.town||"here")}. Future taps within the radius get this name.</p>
+  <div class="grid4"><div><label for="nN">Name</label><input id="nN" value="${esc(pl.kind==="unknown"?(s.town||""):pl.name)}"></div>
+  <div><label for="nK">Type</label><select id="nK">${Object.entries(L.KINDS).map(([k,v])=>`<option value="${k}">${esc(v)}</option>`).join("")}</select></div>
+  <div><label for="nR">Radius (m)</label><input id="nR" type="number" value="300"></div></div>
+  <div class="bar"><button class="btn" type="button" data-psave="${esc(id)}">Save place</button><button class="btn sec" type="button" data-pcancel>Cancel</button></div></div>`}
+function renderPlaces(){const ps=log.live("places").sort((a,b)=>a.name.localeCompare(b.name));
+  $("#places").innerHTML=ps.length?ps.map(p=>`<tr><td>${esc(p.name)}</td><td>${esc(L.KINDS[p.kind]||p.kind)}</td><td class="n">${fmt(p.r||300)}</td><td><button class="ed" data-delp="${esc(p.id)}">Delete</button></td></tr>`).join("")
+    :`<tr><td colspan="4" class="empty">No places yet. Use "Name place" on a trip to add Home and Office first.</td></tr>`;
+  $("#pList").innerHTML=L.CFG.purposes.map(p=>`<option value="${esc(p.label)}">`).join("");
+  $("#dList").innerHTML=L.CFG.drivers.map(d=>`<option value="${esc(d.name)}">`).join("")}
+
+/* ---------- manual trips ---------- */
+function openPanel(t){editing=t?t.id:null;$("#panel").hidden=false;$("#ph").textContent=t?"Edit trip":"Add a trip";msg("#eMsg","");
+  const d=t||{date:month===L.ymOf(L.today())?L.today():month+"-01",t:"B",...L.driverInfo(VEH.defaultDriver)};
+  $("#eDate").value=d.date;$("#eFrom").value=d.from||"";$("#eTo").value=d.to||"";$("#eKm").value=d.km??"";$("#eT").value=d.t||"B";$("#eP").value=d.p||"";$("#eD").value=d.d||"";$("#eG").value=d.g||"";$("#eN").value=d.n||"";
+  $("#panel").scrollIntoView({behavior:"smooth",block:"center"})}
+function savePanel(){const f={date:$("#eDate").value,from:$("#eFrom").value,to:$("#eTo").value,km:num($("#eKm").value),t:$("#eT").value,p:$("#eP").value.trim(),d:$("#eD").value.trim(),g:$("#eG").value.trim(),n:$("#eN").value.trim()};
+  if(!f.date||!f.km)return msg("#eMsg","Date and kilometres are needed.","err");
   if(!f.p)return msg("#eMsg","Add a purpose of journey.","err");
   if(f.t==="B"&&L.BAD.test(f.p))return msg("#eMsg",`Finance won't accept "${f.p}". Name the job or place.`,"err");
-  if(!f.d)return msg("#eMsg","Add the driver.","err");
   log.saveTrip({...f,id:editing||undefined});$("#panel").hidden=true;editing=null;month=L.ymOf(f.date);render();msg("#expMsg","Trip saved.","ok")}
 
+/* ---------- output ---------- */
 function fname(){return`Log_Sheet_${VEH.rego.replace(/\s+/g,"")}_${L.mShort(month)}.xlsx`}
-async function makeFile(){const a=L.sorted(log.month(month));if(!a.length){msg("#expMsg","No trips this month to export.","err");return null}
-  msg("#expMsg","Building the log sheet…");
-  try{return await buildFin006b({vehicle:VEH,month,trips:a})}catch(e){msg("#expMsg",e&&e.message?e.message:"Couldn't build the log sheet.","err");return null}}
-async function doXlsx(){const b=await makeFile();if(!b)return;const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=fname();document.body.appendChild(a);a.click();
-  setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000);msg("#expMsg",`${fname()} downloaded.`,"ok")}
-async function doShare(){const b=await makeFile();if(!b)return;const f=new File([b],fname(),{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
-  try{await navigator.share({files:[f],title:fname()});msg("#expMsg","")}catch(e){msg("#expMsg",e&&e.name==="AbortError"?"":"Sharing didn't work here. Use Download instead.",e&&e.name==="AbortError"?"":"err")}}
+function ready(){const res=L.monthLines(log,month,mode());
+  if(!res.lines.length){msg("#expMsg","Nothing to export for this month.","err");return null}
+  if(res.open==null){msg("#expMsg","Enter the opening odometer first.","err");$("#oOpen").focus();return null}
+  if(res.lines.length>80){msg("#expMsg",`${res.lines.length} lines: the form holds 80. Choose "One line per day".`,"err");return null}
+  return res}
+async function doXlsx(){const res=ready();if(!res)return;msg("#expMsg","Building the log sheet…");
+  try{const b=await buildFin006b({vehicle:VEH,month,trips:res.lines});const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=fname();document.body.appendChild(a);a.click();
+    setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000);msg("#expMsg",`${fname()} downloaded.${res.close==null?" The closing odometer isn't in yet, so readings are estimates.":""}`,"ok")}
+  catch(e){msg("#expMsg",e&&e.message?e.message:"Couldn't build the log sheet.","err")}}
+function doPdf(){if(!ready())return;window.open(`/print?m=${month}&mode=${mode()}`,"_blank")}
 
+/* ---------- events ---------- */
 new MutationObserver(()=>{for(const td of document.querySelectorAll(".stack td:not([data-l])")){let i=0,q=td;while(q=q.previousElementSibling)i+=q.colSpan;td.dataset.l=td.closest("table").rows[0].cells[i]?.textContent||""}}).observe(document.body,{childList:true,subtree:true});
 
 if(!VEH){document.querySelector("main").innerHTML=`<section class="card"><h2>This site isn't set up yet</h2><p>In Netlify, open this site › Site configuration › Environment variables, add VEHICLE_REGO, VEHICLE_MODEL and DEFAULT_DRIVER, then redeploy.</p></section>`;$("#sync").textContent=""}
 else{
   document.title=VEH.rego+" log sheet";$("#title").textContent=VEH.rego+" log sheet";$("#veh").textContent=`${VEH.model||"Vehicle"} · FIN-006B EVP · review and export`;
-  log=L.openLog({onStatus:t=>$("#sync").textContent=t,onSync:ch=>{if(ch)render()}});
-  $("#prev").addEventListener("click",()=>{month=L.shiftYm(month,-1);render()});
-  $("#next").addEventListener("click",()=>{month=L.shiftYm(month,1);render()});
-  $("#xlsx").addEventListener("click",doXlsx);$("#share").addEventListener("click",doShare);
-  $("#add").addEventListener("click",()=>openPanel(null));
-  $("#eSave").addEventListener("click",savePanel);$("#eCancel").addEventListener("click",()=>{$("#panel").hidden=true;editing=null});
-  $("#eD").addEventListener("change",()=>{const d=log.drivers().find(x=>x.name.toLowerCase()===$("#eD").value.trim().toLowerCase());if(d){$("#eG").value=d.sig;$("#eN").value=d.emp}});
+  log=L.openLog({onStatus:t=>$("#sync").textContent=t,onSync:ch=>{if(ch&&!document.activeElement.matches("#days input,#days select,#panel input"))render()}});
+  try{const m=localStorage.getItem("vehlog-mode");if(m)$("#mode").value=m}catch{}
+  $("#mode").addEventListener("change",()=>{try{localStorage.setItem("vehlog-mode",mode())}catch{}render()});
+  $("#prev").addEventListener("click",()=>{month=L.shiftYm(month,-1);naming=null;render()});
+  $("#next").addEventListener("click",()=>{month=L.shiftYm(month,1);naming=null;render()});
+  $("#oOpen").addEventListener("change",()=>{log.setMonth(month,{open:num($("#oOpen").value)});render()});
+  $("#oClose").addEventListener("change",()=>{const c=num($("#oClose").value),o=log.month(month).open;if(c!=null&&o!=null&&c<=o){msg("#expMsg","The closing reading must be higher than the opening reading.","err");return}log.setMonth(month,{close:c});render()});
+  $("#xlsx").addEventListener("click",doXlsx);$("#pdf").addEventListener("click",doPdf);
+  $("#add").addEventListener("click",()=>openPanel(null));$("#eSave").addEventListener("click",savePanel);$("#eCancel").addEventListener("click",()=>{$("#panel").hidden=true;editing=null});
+  $("#eD").addEventListener("change",()=>{const d=L.driverInfo($("#eD").value.trim());if(d.g)$("#eG").value=d.g;if(d.n)$("#eN").value=d.n});
   $("#eP").addEventListener("change",()=>{const p=L.CFG.purposes.find(x=>x.label.toLowerCase()===$("#eP").value.trim().toLowerCase());if(p)$("#eT").value=p.type||"B"});
-  $("#rows").addEventListener("click",e=>{const ed=e.target.closest("[data-ed]"),del=e.target.closest("[data-del]");
-    if(ed){const t=log.trip(ed.dataset.ed);if(t)openPanel(t)}
-    if(del){if(del.dataset.armed!=="1"){del.dataset.armed="1";del.textContent="Confirm delete";setTimeout(()=>{del.dataset.armed="";del.textContent="Delete"},4000);return}
-      log.deleteTrip(del.dataset.del);render();msg("#expMsg","Trip deleted.")}});
-  try{const p=new File(["x"],"t.xlsx",{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});$("#share").hidden=!(navigator.canShare&&navigator.canShare({files:[p]}))}catch{}
-  render();log.sync();
+  $("#days").addEventListener("change",e=>{const el=e.target;
+    if(el.dataset.km){const v=num(el.value);log.updateStop(el.dataset.km,{kmOverride:v});render()}
+    else if(el.dataset.ty){const s=log.state.stops[el.dataset.ty];const lg=L.legs(log,s.t.slice(0,10)).find(x=>x.id===s.id);log.updateStop(s.id,{ty:el.value,p:s.p||lg.p});render()}
+    else if(el.dataset.p){const p=el.value.trim();const s=log.state.stops[el.dataset.p];const lg=L.legs(log,s.t.slice(0,10)).find(x=>x.id===s.id);
+      const pre=L.CFG.purposes.find(x=>x.label.toLowerCase()===p.toLowerCase());
+      log.updateStop(s.id,{p:pre?pre.label:p,ty:pre?pre.type:(s.ty||lg.t)});render()}});
+  $("#days").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const d=b.dataset;
+    if(d.dels){if(b.dataset.armed!=="1"){const orig=b.textContent;b.dataset.armed="1";b.textContent="Confirm remove";setTimeout(()=>{b.dataset.armed="";b.textContent=orig},4000);return}
+      const s=log.state.stops[d.dels];log.deleteStop(d.dels);render();L.fixRoutes(log,s.t.slice(0,10)).then(render);msg("#expMsg","Stop removed; the trips either side are joined and re-measured.","ok")}
+    if(d.auto){log.updateStop(d.auto,{p:null,ty:null,kmOverride:null});render()}
+    if(d.name){naming=d.name;render()}
+    if("pcancel" in d){naming=null;render()}
+    if(d.psave){const s=log.state.stops[d.psave];const name=$("#nN").value.trim();if(!name)return;
+      log.savePlace({name,kind:$("#nK").value,r:num($("#nR").value)||300,lat:s.lat,lon:s.lon});naming=null;render();msg("#expMsg",`Saved "${name}". Trips are relabelled automatically.`,"ok")}
+    if(d.edt){const t=log.state.trips[d.edt];if(t)openPanel(t)}
+    if(d.delt){if(b.dataset.armed!=="1"){b.dataset.armed="1";b.textContent="Confirm delete";setTimeout(()=>{b.dataset.armed="";b.textContent="Delete"},4000);return}log.deleteTrip(d.delt);render()}});
+  $("#places").addEventListener("click",e=>{const b=e.target.closest("[data-delp]");if(!b)return;if(b.dataset.armed!=="1"){b.dataset.armed="1";b.textContent="Confirm delete";return}log.deletePlace(b.dataset.delp);render()});
+  render();log.sync().then(async()=>{for(const d of L.datesInMonth(log,month))await L.fixRoutes(log,d);render()});
 }
+if("serviceWorker" in navigator)navigator.serviceWorker.register("/sw.js").catch(()=>{});
 }
 </script>
 </body>
