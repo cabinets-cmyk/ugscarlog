@@ -14,16 +14,18 @@ Each vehicle has its **own Netlify site** with its own storage. All the sites ar
 ## 1. Update the GitHub repo
 Replace the files in your `vehicle-log` repo with these, keeping the folders (`public`, `netlify/functions`, `netlify/lib`). Commit. Every vehicle site redeploys.
 
-## 2. A site for each vehicle
-In Netlify, go to **Add new site › Import an existing project**, pick the repo, and add these environment variables:
+## 2. The vehicle site
+The main site is for **1QCM 475**. With no environment variables set, it builds as 1QCM 475 with Ben Davies as the default driver.
+In Netlify's **Site configuration › Environment variables**, either delete `VEHICLE_REGO`, `VEHICLE_MODEL` and `DEFAULT_DRIVER`, or set them for 1QCM 475:
 
-| Key | 1QCC 880 | 1QCM 475 |
-|---|---|---|
-| `VEHICLE_REGO` | `1QCC 880` | `1QCM 475` |
-| `VEHICLE_MODEL` | `Ford Ranger` | the new car's make/model |
-| `DEFAULT_DRIVER` | `Ben Davies` | `Ben Davies` |
+| Key | Value |
+|---|---|
+| `VEHICLE_REGO` | `1QCM 475` |
+| `VEHICLE_MODEL` | the car's make/model (shown on the sheet) |
+| `DEFAULT_DRIVER` | `Ben Davies` |
 
-Deploy, then rename each site, e.g. `ugs-1qcc880` and `ugs-1qcm475`.
+Then go to **Deploys › Trigger deploy**.
+To add another car later, create another Netlify site from this repo with that car's variables.
 
 ## 3. NFC tag in each car
 On your iPhone, open the Shortcuts app and go to **Automation › New › NFC**, then scan the car's tag. Choose **Run Immediately**, then **Open URLs** with:
