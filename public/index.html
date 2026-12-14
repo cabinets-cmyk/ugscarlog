@@ -19,49 +19,32 @@
   <p id="sync" class="syncln">Loading…</p>
 </header>
 <main>
-  <section class="card" id="log" aria-labelledby="lh">
-    <h2 id="lh">Log a trip</h2>
-    <div id="openBanner" class="live" hidden></div>
-    <div class="odo"><div class="big" id="kmOut">0</div><span>km this trip</span></div>
-    <div class="row">
-      <div><label for="fDate">Date</label><input id="fDate" type="date"></div>
-      <div><label for="fFrom">From (hrs)</label><input id="fFrom" type="time"></div>
+  <section class="card" aria-labelledby="tapH">
+    <h2 id="tapH" class="sr">Location log</h2>
+    <div class="tapcard" id="tapCard">
+      <div class="tapstate" id="tapState">Ready</div>
+      <div class="tapplace" id="tapPlace">Tap the tag in the car, or the button below, at each stop.</div>
+      <div class="tapsub" id="tapSub"></div>
     </div>
-    <div class="row">
-      <div><label for="fS">Odometer start (A)</label><input id="fS" type="number" inputmode="numeric" placeholder="e.g. 117902"></div>
-      <div><label for="fE">Odometer end (B)</label><input id="fE" type="number" inputmode="numeric" placeholder="Blank to start"></div>
-    </div>
-    <div class="f"><label>Purpose of journey</label></div>
-    <div class="chips" id="chips"></div>
-    <div class="f"><input id="fP" autocomplete="off" aria-label="Purpose of journey" placeholder="Or type it, e.g. Incident 1234 Narrogin"></div>
-    <div class="seg" role="group" aria-label="Type of travel">
-      <button type="button" data-t="H" aria-pressed="false">H<small>Home / commute</small></button>
-      <button type="button" data-t="B" aria-pressed="true">B<small>Business</small></button>
-      <button type="button" data-t="P" aria-pressed="false">P<small>Private</small></button>
-    </div>
-    <div class="f"><label for="fDsel">Driver</label><select id="fDsel"></select></div>
-    <div class="f" id="otherWrap" hidden><label for="fD">Driver's name</label><input id="fD" autocomplete="off" placeholder="First and last name"></div>
-    <div class="row">
-      <div><label for="fG">Signature</label><input id="fG" autocomplete="off"></div>
-      <div><label for="fN">Employee no.</label><input id="fN" inputmode="numeric" autocomplete="off"></div>
-    </div>
-    <details><summary>Finish time</summary>
-      <div class="row" style="margin-top:8px">
-        <div><label for="fTo">To (hrs)</label><input id="fTo" type="time"></div>
-      </div>
-    </details>
-    <div class="btns" style="margin-top:8px">
-      <button class="btn" id="save" type="button">Start trip</button>
-      <button class="btn sec" id="cancel" type="button" hidden>Cancel trip</button>
-    </div>
+    <button class="btn" id="logNow" type="button">Log my location now</button>
     <div class="msg" id="logMsg" role="status"></div>
   </section>
 
-  <section class="card" aria-labelledby="rh">
-    <h2 id="rh">Last trips</h2>
-    <ul class="recent" id="recent"></ul>
+  <section class="card" aria-labelledby="dh">
+    <div class="mbar">
+      <button class="nav" id="prevD" type="button" aria-label="Previous day">‹</button>
+      <h2 id="dh">Today</h2>
+      <button class="nav" id="nextD" type="button" aria-label="Next day">›</button>
+    </div>
+    <div class="tot">
+      <div><small>Home</small><b id="dH">0</b></div>
+      <div><small>Private</small><b id="dP">0</b></div>
+      <div><small>Business</small><b id="dB">0</b></div>
+      <div class="all"><small>Day total km</small><b id="dT">0</b></div>
+    </div>
+    <ol class="tl" id="tl"></ol>
     <a class="btn sec" href="/export" style="display:flex;align-items:center;justify-content:center;text-decoration:none;margin-top:14px">Log sheet and export ›</a>
-    <p class="sum" style="margin:8px 0 0">Review the month, fix trips and download the log sheet. Easiest on a computer.</p>
+    <p class="sum" style="margin:8px 0 0">Odometer readings, adding or removing trips, and the monthly PDF and Excel are on the log sheet page. It's easiest on a computer.</p>
   </section>
 </main>
 
@@ -70,67 +53,87 @@
 <script src="/core.js"></script>
 <script>
 {
-const L=VLog,$=s=>document.querySelector(s),{esc,fmt,km,au,num,nowT,today,ymOf}=L;
-const OTHER="__other",VEH=L.VEHICLE;
-let log=null,type="B",shownOpen="null";
+const L=VLog,$=s=>document.querySelector(s),{esc,fmt,au}=L,VEH=L.VEHICLE;
+let log=null,day=L.today(),openEd=null,openPl=null;
 
 function msg(t,cls){const m=$("#logMsg");m.textContent=t;m.className="msg"+(cls?" "+cls:"")}
-function setType(t){type=t;document.querySelectorAll(".seg button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.t===t))}
-function updKm(){const s=num($("#fS").value),e=num($("#fE").value);$("#kmOut").textContent=fmt(s!=null&&e!=null&&e>=s?e-s:0);
-  $("#save").textContent=log.open?"Finish trip":e!=null?"Save trip":"Start trip"}
-function chips(){$("#chips").innerHTML=L.CFG.purposes.map(p=>`<button type="button" class="chip" data-p="${esc(p.label)}" data-t="${esc(p.type||"B")}" aria-pressed="false">${esc(p.label)}<em>${esc(p.type||"B")}</em></button>`).join("");markChip()}
-function markChip(){const v=$("#fP").value.trim().toLowerCase();document.querySelectorAll(".chip").forEach(c=>c.setAttribute("aria-pressed",c.dataset.p.toLowerCase()===v))}
-function driverOptions(){$("#fDsel").innerHTML=log.drivers().map(d=>`<option value="${esc(d.name)}">${esc(d.name)}</option>`).join("")+`<option value="${OTHER}">Other driver…</option>`}
-function pickDriver(name,sig,emp){
-  const d=log.drivers().find(x=>x.name.toLowerCase()===String(name||"").toLowerCase());
-  if(d){$("#fDsel").value=d.name;$("#otherWrap").hidden=true;$("#fD").value=d.name;$("#fG").value=sig??d.sig;$("#fN").value=emp??d.emp}
-  else{$("#fDsel").value=OTHER;$("#otherWrap").hidden=false;$("#fD").value=name||"";$("#fG").value=sig||"";$("#fN").value=emp||""}
-}
-function resetForm(){const O=log.open;shownOpen=JSON.stringify(O);$("#cancel").hidden=!O;driverOptions();
-  if(O){$("#fDate").value=O.date;$("#fFrom").value=O.from||"";$("#fS").value=O.s;$("#fE").value="";$("#fTo").value=nowT();$("#fP").value=O.p||"";setType(O.t||"B");pickDriver(O.d,O.g,O.n);
-    const b=$("#openBanner");b.hidden=false;b.textContent=`Trip under way since ${O.from||"?"} on ${au(O.date)}, start odometer ${fmt(O.s)}${O.d?", driver "+O.d:""}. Enter the end reading to finish.`}
-  else{$("#openBanner").hidden=true;$("#fDate").value=today();$("#fFrom").value="";$("#fS").value=log.lastOdo()??"";$("#fE").value="";$("#fTo").value="";$("#fP").value="";setType("B");pickDriver(VEH.defaultDriver||(log.drivers()[0]||{}).name)}
-  markChip();updKm()}
-function recent(){const a=L.sorted(log.live()).slice(-3).reverse();
-  $("#recent").innerHTML=a.length?a.map(t=>`<li><span class="t t${esc(t.t)}">${esc(t.t)}</span><b>${esc(au(t.date))}</b> ${esc(t.p)} <i>${fmt(km(t))} km</i></li>`).join(""):`<li class="empty">No trips yet.</li>`}
-
-function save(){
-  const f={date:$("#fDate").value,from:$("#fFrom").value,to:$("#fTo").value,s:num($("#fS").value),e:num($("#fE").value),t:type,p:$("#fP").value.trim(),d:$("#fD").value.trim(),g:$("#fG").value.trim(),n:$("#fN").value.trim()};
-  const pre=L.CFG.purposes.find(x=>x.label.toLowerCase()===f.p.toLowerCase());if(pre)f.p=pre.label;
-  const O=log.open;
-  if(!f.date)return msg("Pick a date.","err");
-  if(f.s==null)return msg("Enter the start odometer reading.","err");
-  if(f.e!=null&&f.e<f.s)return msg("End reading is lower than the start reading.","err");
-  if((f.e!=null||O)&&!f.p)return msg("Choose or type a purpose of journey.","err");
-  if(f.t==="B"&&L.BAD.test(f.p))return msg(`Finance won't accept "${f.p}". Name the job or place, e.g. "Station visit Wagin".`,"err");
-  if(!f.d)return msg("Choose or enter the driver.","err");
-  if(!O&&f.e==null){log.startTrip({...f,from:f.from||nowT()});msg("Trip started. Tap the tag again when you finish.","ok")}
-  else{
-    if(f.e==null)return msg("Enter the end odometer reading.","err");
-    const t=log.saveTrip({...f,to:f.to||(O?nowT():"")});if(O)log.clearOpen();
-    msg(`Saved: ${fmt(km(t))} km ${t.t}, ${t.p}.`,"ok");
-  }
-  resetForm();recent();
+function tapView(state,place,sub,cls){$("#tapState").textContent=state;$("#tapPlace").textContent=place||"";$("#tapSub").textContent=sub||"";$("#tapCard").className="tapcard "+(cls||"")}
+function showLast(){
+  const s=log.lastStop();if(!s)return tapView("Ready","Tap the tag in the car, or the button below, at each stop.","");
+  const pl=L.placeFor(log,s),lg=L.legs(log,s.t.slice(0,10)).find(x=>x.id===s.id);
+  const when=s.t.slice(0,10)===L.today()?s.t.slice(11,16):au(s.t.slice(0,10))+" "+s.t.slice(11,16);
+  tapView("Last logged "+when,pl.name,lg?(lg.km!=null?`${fmt(lg.km,1)} km from ${lg.fromName} · ${lg.t} ${lg.p}`:"Distance will be worked out when there's signal"):"First stop of the day","ok");
 }
 
-document.querySelectorAll(".seg button").forEach(b=>b.addEventListener("click",()=>setType(b.dataset.t)));
-$("#chips").addEventListener("click",e=>{const c=e.target.closest(".chip");if(!c)return;$("#fP").value=c.dataset.p;setType(c.dataset.t);markChip()});
-$("#fP").addEventListener("input",()=>{const v=$("#fP").value.trim().toLowerCase();const p=L.CFG.purposes.find(x=>x.label.toLowerCase()===v);if(p)setType(p.type||"B");markChip()});
-["#fS","#fE"].forEach(s=>$(s).addEventListener("input",updKm));
-$("#fDsel").addEventListener("change",()=>{const v=$("#fDsel").value;if(v===OTHER){pickDriver("");$("#fD").focus()}else pickDriver(v)});
-$("#save").addEventListener("click",save);
-$("#cancel").addEventListener("click",()=>{if(log.open){log.clearOpen();resetForm();msg("Trip cancelled.")}});
+function getPos(){return new Promise((res,rej)=>{if(!navigator.geolocation)return rej(new Error("This browser can't share its location."));
+  navigator.geolocation.getCurrentPosition(p=>res({lat:p.coords.latitude,lon:p.coords.longitude,acc:p.coords.accuracy}),e=>rej(e),{enableHighAccuracy:true,timeout:20000,maximumAge:0})})}
+async function logHere(){
+  $("#logNow").disabled=true;tapView("Finding you…","Getting a GPS fix","", "busy");msg("");
+  try{
+    const pos=await getPos();
+    const last=log.lastStop();
+    if(last&&Date.now()-new Date(last.t).getTime()<120000&&L.hav(last,pos)<0.15){showLast();msg("Already logged here a moment ago, so this tap was skipped.");return}
+    const s=log.addStop(pos);
+    day=L.today();render();
+    tapView("Logged "+s.t.slice(11,16),"Sending…",pos.acc>500?`GPS accuracy is poor (±${fmt(pos.acc)} m).`:"","ok");
+    if(navigator.vibrate)navigator.vibrate(60);
+    await log.sync();showLast();render();
+  }catch(e){
+    const denied=e&&e.code===1;
+    tapView("Not logged",denied?"Location is turned off for this site.":"Couldn't get a GPS fix.",denied?"iPhone: Settings › Privacy & Security › Location Services › Safari Websites › While Using the App. Then try again.":"Try again in a moment, ideally outside the building.","err");
+  }finally{$("#logNow").disabled=false}
+}
 
-if(!VEH){
-  document.querySelector("main").innerHTML=`<section class="card"><h2>This site isn't set up yet</h2><p>In Netlify, open this site › Site configuration › Environment variables, add VEHICLE_REGO, VEHICLE_MODEL and DEFAULT_DRIVER, then redeploy.</p></section>`;$("#sync").textContent="";
-}else{
+/* ---------- day timeline ---------- */
+function render(){
+  const isToday=day===L.today();$("#dh").textContent=isToday?"Today":L.dayName(day);$("#nextD").disabled=isToday;
+  const ss=L.dayStops(log,day),lg=L.legs(log,day),T={H:0,P:0,B:0};lg.forEach(x=>T[x.t]+=x.km||0);
+  $("#dH").textContent=fmt(T.H,1);$("#dP").textContent=fmt(T.P,1);$("#dB").textContent=fmt(T.B,1);$("#dT").textContent=fmt(T.H+T.P+T.B,1);
+  if(!ss.length){$("#tl").innerHTML=`<li class="empty">No stops logged ${isToday?"today":"this day"}.</li>`;return}
+  const chips=L.CFG.purposes.map(p=>`<button type="button" class="chip" data-p="${esc(p.label)}" data-t="${esc(p.type||"B")}">${esc(p.label)}<em>${esc(p.type||"B")}</em></button>`).join("");
+  $("#tl").innerHTML=ss.map((s,i)=>{
+    const pl=L.placeFor(log,s),leg=lg.find(x=>x.id===s.id);
+    const legHtml=leg?`<li class="leg${leg.check?" chk":""}"><button type="button" class="legbtn" data-leg="${esc(s.id)}"><span class="t t${esc(leg.t)}">${esc(leg.t)}</span><span class="lp">${esc(leg.p)}${leg.check?" · check purpose":""}</span><span class="lk">${leg.km!=null?fmt(leg.km,1)+" km":"…"}</span></button>
+      ${openEd===s.id?`<div class="legedit"><div class="chips">${chips}</div><div class="f"><input id="edP" value="${esc(leg.p)}" aria-label="Purpose"></div>
+      <div class="seg" role="group" aria-label="Type"><button type="button" data-ty="H" aria-pressed="${leg.t==="H"}">H<small>Home</small></button><button type="button" data-ty="B" aria-pressed="${leg.t==="B"}">B<small>Business</small></button><button type="button" data-ty="P" aria-pressed="${leg.t==="P"}">P<small>Private</small></button></div>
+      <div class="btns"><button class="btn" type="button" data-save="${esc(s.id)}">Save</button>${leg.edited?`<button class="btn sec" type="button" data-auto="${esc(s.id)}">Back to automatic</button>`:""}</div></div>`:""}</li>`:"";
+    const stopEd=openPl===s.id?`<div class="legedit"><div class="row"><div><label for="plN">Name this place</label><input id="plN" value="${esc(pl.kind==="unknown"?(s.town||""):pl.name)}"></div>
+      <div><label for="plK">Type</label><select id="plK">${Object.entries(L.KINDS).map(([k,v])=>`<option value="${k}"${k===(pl.kind==="unknown"?"business":pl.kind)?" selected":""}>${esc(v)}</option>`).join("")}</select></div></div>
+      <div class="btns"><button class="btn" type="button" data-plsave="${esc(s.id)}">Save place</button><button class="btn sec" type="button" data-rm="${esc(s.id)}">Remove this stop</button></div>
+      <p class="sum" style="margin:6px 0 0">Name Home and your Office first: trips between them become Commute (H).</p></div>`:"";
+    return legHtml+`<li class="stop"><button type="button" class="stopbtn" data-stop="${esc(s.id)}"><b>${esc(s.t.slice(11,16))}</b><span>${esc(pl.name)}${pl.kind!=="unknown"?` <em>${esc(L.KINDS[pl.kind]||"")}</em>`:""}</span>${s.pending?'<i>waiting</i>':""}</button>${stopEd}</li>`;
+  }).join("");
+}
+let edType=null;
+$("#tl").addEventListener("click",e=>{
+  const lb=e.target.closest("[data-leg]");if(lb){openEd=openEd===lb.dataset.leg?null:lb.dataset.leg;edType=null;render();return}
+  const sb=e.target.closest("[data-stop]");if(sb){openPl=openPl===sb.dataset.stop?null:sb.dataset.stop;openEd=null;render();return}
+  const ps=e.target.closest("[data-plsave]");if(ps){const st=log.state.stops[ps.dataset.plsave],name=$("#plN").value.trim();if(!name)return msg("Give the place a name.","err");
+    log.savePlace({name,kind:$("#plK").value,r:300,lat:st.lat,lon:st.lon});openPl=null;render();showLast();msg(`Saved "${name}".`,"ok");return}
+  const rm=e.target.closest("[data-rm]");if(rm){if(rm.dataset.armed!=="1"){rm.dataset.armed="1";rm.textContent="Tap again to remove";return}
+    log.deleteStop(rm.dataset.rm);openPl=null;render();showLast();L.fixRoutes(log,day).then(()=>{render();showLast()});msg("Stop removed.","ok");return}
+  const ch=e.target.closest(".chip");if(ch){$("#edP").value=ch.dataset.p;edType=ch.dataset.t;document.querySelectorAll("[data-ty]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.ty===edType));return}
+  const ty=e.target.closest("[data-ty]");if(ty){edType=ty.dataset.ty;document.querySelectorAll("[data-ty]").forEach(b=>b.setAttribute("aria-pressed",b===ty));return}
+  const sv=e.target.closest("[data-save]");if(sv){const p=$("#edP").value.trim();if(!p)return msg("Add a purpose.","err");
+    const cur=document.querySelector("[data-ty][aria-pressed=true]");const t=edType||(cur&&cur.dataset.ty)||"B";
+    if(t==="B"&&L.BAD.test(p))return msg(`Finance won't accept "${p}". Name the job or place.`,"err");
+    log.updateStop(sv.dataset.save,{p,ty:t});openEd=null;msg("Trip updated.","ok");render();return}
+  const au2=e.target.closest("[data-auto]");if(au2){log.updateStop(au2.dataset.auto,{p:null,ty:null});openEd=null;render()}
+});
+$("#prevD").addEventListener("click",()=>{const d=new Date(day+"T12:00:00");d.setDate(d.getDate()-1);day=d.toISOString().slice(0,10);openEd=null;render()});
+$("#nextD").addEventListener("click",()=>{const d=new Date(day+"T12:00:00");d.setDate(d.getDate()+1);day=d.toISOString().slice(0,10);openEd=null;render()});
+$("#logNow").addEventListener("click",logHere);
+
+if(!VEH){document.querySelector("main").innerHTML=`<section class="card"><h2>This site isn't set up yet</h2><p>In Netlify, open this site › Site configuration › Environment variables, add VEHICLE_REGO, VEHICLE_MODEL and DEFAULT_DRIVER, then redeploy.</p></section>`;$("#sync").textContent=""}
+else{
   document.title=VEH.rego+" log";$("#title").textContent=VEH.rego;$("#veh").textContent=`${VEH.model||"Vehicle"} · FIN-006B EVP log`;
-  log=L.openLog({onStatus:t=>$("#sync").textContent=t,onSync:changed=>{if(!changed)return;recent();
-    if(JSON.stringify(log.open)!==shownOpen){resetForm();return}
-    const a=document.activeElement,typing=a&&/INPUT|SELECT/.test(a.tagName);
-    if(!typing&&!$("#fE").value&&!$("#fP").value&&!log.open)resetForm()}});
-  chips();resetForm();recent();log.sync();
+  log=L.openLog({onStatus:t=>$("#sync").textContent=t,onSync:ch=>{if(ch){render();showLast()}}});
+  render();showLast();
+  const auto=new URLSearchParams(location.search).has("tap");
+  if(auto){try{history.replaceState(null,"","/")}catch{}logHere()}else log.sync();
+  L.fixRoutes(log,day);
 }
+if("serviceWorker" in navigator)navigator.serviceWorker.register("/sw.js").catch(()=>{});
 }
 </script>
 </body>

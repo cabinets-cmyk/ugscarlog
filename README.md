@@ -1,44 +1,58 @@
-# Vehicle Log Sheet (FIN-006B), one site per vehicle
+# Vehicle Log Sheet (FIN-006B): GPS logging, one site per vehicle
 
-Each vehicle has its **own Netlify site** with its own storage, so drivers only ever see that car's log.
-All the sites are built from this one GitHub repo, so a fix or a new driver added here updates every car.
+Tap the NFC tag at every stop. The site records where you are, names the place, works out the road distance from the previous stop and labels the trip. At month end you enter the opening and closing odometer, the kilometres are evened out to match, and the site produces the FIN-006B log sheet as a PDF or Excel file.
 
-Each vehicle site has two pages:
-- **`/`**: the logging page for the phone. The NFC tag opens this.
-- **`/export`**: the log sheet page for a computer. Review the month, fix or add trips, and download the FIN-006B Excel file. The logging page links to it.
+Each vehicle has its **own Netlify site** with its own storage. All the sites are built from this one GitHub repo.
 
-## 1. Set up the repo (once)
-1. In GitHub, create a new repository, e.g. `vehicle-log`.
-2. Upload everything in this folder, keeping the folders (`public`, `netlify/functions`) as they are.
+| Page | Used on | What it does |
+|---|---|---|
+| `/?tap` | Phone (opened by the NFC tag) | Logs your location straight away. Works with no signal and sends the tap when coverage returns. |
+| `/` | Phone | Today's stops and trips. Tap a trip to change its purpose or type, or tap a stop to name the place or remove it. |
+| `/export` | Computer | Opening and closing odometer, the month's lines, edit/add/remove trips, saved places, Excel download. |
+| `/print` | Computer | The FIN-006B sheets for the month. Press **Print / save as PDF** and choose "Save as PDF". |
 
-## 2. Create a site for a vehicle (repeat for each car)
-1. In Netlify, go to **Add new site › Import an existing project › GitHub** and pick the `vehicle-log` repo.
-   The build settings come from `netlify.toml`, so leave them as they are.
-2. Before deploying, or afterwards under **Site configuration › Environment variables**, add:
+## 1. Update the GitHub repo
+Replace the files in your `vehicle-log` repo with these, keeping the folders (`public`, `netlify/functions`, `netlify/lib`). Commit. Every vehicle site redeploys.
 
-   | Key | Example |
-   |---|---|
-   | `VEHICLE_REGO` | `1QCC 880` |
-   | `VEHICLE_MODEL` | `Ford Ranger` |
-   | `DEFAULT_DRIVER` | `Ben Davies` (must match a name in `public/settings.js`) |
+## 2. The vehicle site
+The main site is for **1QCM 475**. With no environment variables set, it builds as 1QCM 475 with Ben Davies as the default driver.
+In Netlify's **Site configuration › Environment variables**, either delete `VEHICLE_REGO`, `VEHICLE_MODEL` and `DEFAULT_DRIVER`, or set them for 1QCM 475:
 
-3. Deploy. If you added the variables afterwards, go to **Deploys › Trigger deploy**.
-4. Optional: rename the site under **Site configuration › Change site name**, e.g. `ugs-1qcc880`, which gives `https://ugs-1qcc880.netlify.app`.
-5. Open the site on your phone and log a test trip.
+| Key | Value |
+|---|---|
+| `VEHICLE_REGO` | `1QCM 475` |
+| `VEHICLE_MODEL` | the car's make/model (shown on the sheet) |
+| `DEFAULT_DRIVER` | `Ben Davies` |
 
-For the next car, repeat step 2 with the same repo and that car's variables.
+Then go to **Deploys › Trigger deploy**.
+To add another car later, create another Netlify site from this repo with that car's variables.
 
-## Drivers and purpose buttons
-Edit `public/settings.js` in GitHub and commit. Every vehicle site redeploys with the change.
-- **drivers**: name, signature and employee number for the Driver dropdown.
-- **purposes**: quick-pick buttons and their type. Commute is H (Home). Corrigin, Brookton, Pingelly, Williams, Wandering, Boddington and Wagin are B (Business).
+## 3. NFC tag in each car
+On your iPhone, open the Shortcuts app and go to **Automation › New › NFC**, then scan the car's tag. Choose **Run Immediately**, then **Open URLs** with:
+`https://<that car's site>.netlify.app/?tap`
 
-## NFC tags
-On each driver's iPhone, open the Shortcuts app and go to **Automation › New › NFC**, then scan the car's tag. Choose **Run Immediately**, then **Open URLs** with that car's site address.
-The separate `vehicle-tags.html` lists every car's link in one place. Host it on its own: it isn't part of this repo and none of the vehicle sites link to it.
+The `?tap` on the end is what makes the page log your location as soon as it opens.
+
+The first time, Safari asks to use your location: choose **Allow**. If it keeps asking, go to **Settings › Privacy & Security › Location Services › Safari Websites** and choose **While Using the App**.
+
+## 4. First day of use
+1. Tap the tag at home, at the office, and at each stop during the day.
+2. On the phone, tap your first stop and **Name this place** as **Home**, then the office stop as **Office / work base**.
+   From then on, trips between Home and the Office are **Commute (H)**. Towns on your purpose list (Pingelly, Wagin and so on) are **Business (B)** with the town as the purpose. Trips back to base are labelled "Return to …".
+3. Anything it can't work out is marked **check purpose**. Tap it and pick or type the purpose.
+
+## 5. Month end
+On `/export`:
+1. Enter the **opening** and **closing** odometer. The GPS kilometres are scaled so the sheet adds up exactly to closing minus opening, with odometer readings running on line by line.
+2. If the odometer and GPS totals differ by more than 10%, the page warns you. That usually means missed taps, so add them with **Add a trip**.
+3. Choose **one line per day** (per H/P/B, which keeps the sheet to its 80 lines) or **one line per trip**.
+4. **Print / save as PDF** for Finance, or **Download Excel**.
+
+## Drivers and purpose list
+Edit `public/settings.js` in GitHub. It applies to every vehicle site.
 
 ## Notes
-- Trips save on the phone first, so logging works without signal. They sync when there's coverage.
-- Each site keeps its log in Netlify Blobs (`log`), plus a copy per month (`backup-YYYY-MM`).
-- There's no login. Anyone with a vehicle's site address can use that vehicle's log, but not any other vehicle's.
-- The form holds 80 trips a month (4 sheets × 20).
+- Distances come from OpenStreetMap routing (OSRM) and place names from OpenStreetMap Nominatim, both free. If routing can't be reached, the distance is a straight line × 1.25, marked "straight line est." on the export page.
+- Each site keeps its log in Netlify Blobs (`log`) and a monthly backup copy (`backup-YYYY-MM`).
+- Your location is only saved when you tap. There's no background tracking.
+- There's no login. Anyone with a vehicle's site address can see and change that vehicle's log.

@@ -27,7 +27,7 @@ ol{padding-left:20px;margin:0}li{margin-bottom:6px}
 <body>
 <header>
   <h1>NFC tag links</h1>
-  <p>One tag per vehicle. Each tag opens that vehicle's own logging site.</p>
+  <p>One tag per vehicle. Each tag opens that vehicle's own site and logs your location.</p>
 </header>
 <main>
   <section class="card">
@@ -41,16 +41,15 @@ ol{padding-left:20px;margin:0}li{margin-bottom:6px}
       <li>Open the <b>Shortcuts</b> app › <b>Automation</b> › <b>New Automation</b> › <b>NFC</b>.</li>
       <li>Tap <b>Scan</b> and hold the phone to the tag in that car. Name it after the rego.</li>
       <li>Choose <b>Run Immediately</b>, then <b>New Blank Automation</b> › add <b>Open URLs</b> › paste the link.</li>
-      <li>Tap the tag to test: the vehicle's logging page should open.</li>
+      <li>Tap the tag to test: the page opens and logs your location. Allow location access the first time.</li>
     </ol>
     <p class="sum">Shortcuts automations are per phone, so each driver sets this up on their own iPhone. On Android, write the link straight onto the tag with a free app such as NFC Tools (Write › Add a record › URL).</p>
   </section>
 </main>
 <script>
-/* ===== EDIT THIS LIST: one line per vehicle site ===== */
+/* ===== EDIT THIS LIST: one line per vehicle site. Keep ?tap on the end. ===== */
 const VEHICLES = [
-  { rego: "1QCC 880", model: "Ford Ranger", url: "https://YOUR-1QCC880-SITE.netlify.app" },
-  // { rego: "1ABC 123", model: "Toyota Hilux", url: "https://your-1abc123-site.netlify.app" },
+  { rego: "1QCM 475", model: "", url: location.origin + "/?tap" },
 ];
 /* ===================================================== */
 {

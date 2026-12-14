@@ -8,6 +8,17 @@
   to = "/export.html"
   status = 200
 
+[[redirects]]
+  from = "/print"
+  to = "/print.html"
+  status = 200
+
+# Lets the service worker update itself promptly
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache"
+
 [[headers]]
   for = "/*"
   [headers.values]
